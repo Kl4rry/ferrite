@@ -84,7 +84,7 @@ pub fn get_contents() -> String {
     }
 }
 
-#[cfg(target_os = "linux")]
+#[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd"))]
 pub fn set_primary(text: impl Into<String>) {
     use arboard::{LinuxClipboardKind, SetExtLinux};
     let text: String = text.into();
@@ -110,7 +110,7 @@ pub fn set_primary(text: impl Into<String>) {
 }
 
 pub fn get_primary() -> String {
-    #[cfg(target_os = "linux")]
+    #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd"))]
     {
         use arboard::{GetExtLinux, LinuxClipboardKind};
         let mut guard = CLIPBOARD.lock().unwrap();
@@ -129,6 +129,6 @@ pub fn get_primary() -> String {
             ClipboardState::Nop => String::new(),
         }
     }
-    #[cfg(not(target_os = "linux"))]
+    #[cfg(not(any(target_os = "linux", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd")))]
     get_contents()
 }

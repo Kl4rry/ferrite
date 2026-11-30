@@ -2765,7 +2765,7 @@ impl Buffer {
     }
 
     pub fn copy_selection_to_primary(&mut self, _view_id: ViewId) {
-        #[cfg(target_os = "linux")]
+        #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd"))]
         {
             let start = self.views[_view_id].cursors.first().start();
             let end = self.views[_view_id].cursors.first().end();
