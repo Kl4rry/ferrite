@@ -42,6 +42,7 @@ open_git_log_oneline = { match = "^([a-z0-9]{7})\\s.*", cmd = "sh git show %1%" 
 open_git_log = { match = "^commit\\s([a-z0-9]{40,})\\s*.*", cmd = "sh git show %1%" }
 open_manpage = { match = "\\w+\\(\\d+\\)", cmd = "sh man '%0%'" }
 open_include = { match = "#include \"(.+)\"", cmd = "open %buffer-dir%/%1%" }
+open_mod = { match = "(pub )*mod (\\w+);", cmd = "open %buffer-dir%/%2%.rs" }
 
 [keymap]
 "F5" = { cmd = "run_action", name = "build" }
