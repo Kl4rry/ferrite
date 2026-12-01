@@ -88,7 +88,8 @@ where
     }
 
     pub fn set_selected(&mut self, index: usize) {
-        self.selected = index.min(self.get_snapshot().matched_item_count() as usize);
+        self.selected =
+            index.min((self.get_snapshot().matched_item_count() as usize).saturating_sub(1));
     }
 
     pub fn set_choice(&mut self, index: usize) {
