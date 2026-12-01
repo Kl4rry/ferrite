@@ -116,7 +116,7 @@ impl View<Buffer> for EditorView {
                 if mouse_interaction.button == MouseButton::Left =>
             {
                 if get_scrollbar_track(bounds).contains(mouse_interaction.position)
-                    && !get_scrollbar_bounds(buffer, view_id, bounds)
+                    && !get_scrollbar_thumb_bounds(buffer, view_id, bounds)
                         .contains(mouse_interaction.position)
                 {
                     let view_lines = buffer.views[view_id].view_lines as f32;
@@ -960,7 +960,7 @@ impl View<Buffer> for EditorView {
             if *scrollbar {
                 profiling::scope!("draw scrollbar");
                 let cell_size = bounds.cell_size();
-                let scrollbar_bounds = get_scrollbar_bounds(buffer, view_id, bounds);
+                let scrollbar_bounds = get_scrollbar_thumb_bounds(buffer, view_id, bounds);
                 let scrollbar_width = get_scroll_bar_width(cell_size.x);
                 let rect = Rect::new(
                     view_bounds.x as f32 + view_bounds.width as f32 - scrollbar_width,
@@ -1126,7 +1126,7 @@ fn get_half_scroll_bar_width(cell_width: f32) -> f32 {
     }
 }
 
-fn get_scrollbar_bounds(buffer: &Buffer, view_id: ViewId, bounds: Bounds) -> Rect<f32> {
+fn get_scrollbar_thumb_bounds(buffer: &Buffer, view_id: ViewId, bounds: Bounds) -> Rect<f32> {
     let view_bounds = bounds.view_bounds();
     let cell_size = bounds.cell_size();
     let scroll_bar_width = get_scroll_bar_width(cell_size.x);
