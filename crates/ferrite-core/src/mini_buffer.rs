@@ -24,6 +24,8 @@ impl MiniBuffer {
         let view_id = buffer.create_view();
         buffer.views[view_id].view_lines = 1;
         buffer.views[view_id].clamp_cursor = true;
+        // Hack to pervent buffer view from being auto centered the first frame
+        buffer.views[view_id].view_columns = 1000;
         Self {
             buffer,
             left_prompt: None,
