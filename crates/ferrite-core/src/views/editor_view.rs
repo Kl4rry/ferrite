@@ -115,7 +115,10 @@ impl View<Buffer> for EditorView {
             MouseInterctionKind::Press(presses)
                 if mouse_interaction.button == MouseButton::Left =>
             {
-                if get_scrollbar_track(bounds).contains(mouse_interaction.position) {
+                if get_scrollbar_track(bounds).contains(mouse_interaction.position)
+                    && !get_scrollbar_bounds(buffer, view_id, bounds)
+                        .contains(mouse_interaction.position)
+                {
                     let view_lines = buffer.views[view_id].view_lines as f32;
                     let scrollable_lines = buffer.len_lines() as f32 + view_lines;
                     let scrollbar_height =
