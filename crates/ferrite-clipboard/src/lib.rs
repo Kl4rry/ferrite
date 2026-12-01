@@ -125,7 +125,7 @@ pub fn get_contents() -> Result<String, std::io::Error> {
 
         let cmd = if wayland.is_some() && which::which("wl-paste").is_ok() {
             let mut cmd = std::process::Command::new("wl-paste");
-            cmd.args(["-p", "--no-newline"]);
+            cmd.args(["--no-newline"]);
             cmd
         } else if which::which("xsel").is_ok() {
             let mut cmd = std::process::Command::new("xsel");
