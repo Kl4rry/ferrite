@@ -1,134 +1,252 @@
-use std::sync::Mutex;
+use std::{io::Write, sync::Mutex};
 
-use arboard::Clipboard;
 use crossterm::{clipboard::CopyToClipboard, execute};
-
-pub enum ClipboardKind {
-    Terminal,
-    System,
-    Local,
-}
-
-enum ClipboardState {
-    Terminal(Clipboard), // System clipboard is used to paste
-    System(Clipboard),
-    Local(LocalClipboard),
-    Nop,
-}
 
 #[derive(Default)]
 struct LocalClipboard {
     primary: String,
-    system: String,
+    clipboard: String,
 }
 
-static CLIPBOARD: Mutex<ClipboardState> = Mutex::new(ClipboardState::Nop);
+static LOCAL_CLIPBOARD: Mutex<LocalClipboard> = Mutex::new(LocalClipboard {
+    primary: String::new(),
+    clipboard: String::new(),
+});
 
-pub fn init(kind: ClipboardKind) {
-    match kind {
-        ClipboardKind::Terminal => {
-            *CLIPBOARD.lock().unwrap() = match Clipboard::new() {
-                Ok(clipboard) => ClipboardState::Terminal(clipboard),
-                Err(err) => {
-                    tracing::error!("{err}");
-                    ClipboardState::Local(LocalClipboard::default())
-                }
-            };
-        }
-        ClipboardKind::System => {
-            *CLIPBOARD.lock().unwrap() = match Clipboard::new() {
-                Ok(clipboard) => ClipboardState::System(clipboard),
-                Err(err) => {
-                    tracing::error!("{err}");
-                    ClipboardState::Local(LocalClipboard::default())
-                }
-            };
-        }
-        ClipboardKind::Local => {
-            *CLIPBOARD.lock().unwrap() = ClipboardState::Local(LocalClipboard::default());
-        }
-    }
-}
-
-pub fn uninit() {
-    *CLIPBOARD.lock().unwrap() = ClipboardState::Nop;
-}
-
-pub fn set_contents(text: impl Into<String>) {
+pub fn set_contents(text: impl Into<String>) -> Result<(), std::io::Error> {
     let text: String = text.into();
-    let mut guard = CLIPBOARD.lock().unwrap();
-    match &mut *guard {
-        ClipboardState::Terminal(_) => {
-            if let Err(err) = execute!(std::io::stdout(), CopyToClipboard::to_clipboard_from(text))
-            {
-                tracing::error!("{err}");
-            }
-        }
-        ClipboardState::System(clipboard) => {
-            if let Err(err) = clipboard.set_text(&text) {
-                tracing::error!("{err}");
-            }
-        }
-        ClipboardState::Local(local) => local.system = text,
-        ClipboardState::Nop => (),
+    if text.is_empty() {
+        return Ok(());
     }
-}
 
-pub fn get_contents() -> String {
-    let mut guard = CLIPBOARD.lock().unwrap();
-    match &mut *guard {
-        ClipboardState::Terminal(clipboard) => clipboard.get_text().unwrap_or_default(),
-        ClipboardState::System(clipboard) => clipboard.get_text().unwrap_or_default(),
-        ClipboardState::Local(local) => local.system.clone(),
-        ClipboardState::Nop => String::new(),
-    }
-}
-
-#[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd"))]
-pub fn set_primary(text: impl Into<String>) {
-    use arboard::{LinuxClipboardKind, SetExtLinux};
-    let text: String = text.into();
-    let mut guard = CLIPBOARD.lock().unwrap();
-    match &mut *guard {
-        ClipboardState::Terminal(_) => {
-            if let Err(err) = execute!(std::io::stdout(), CopyToClipboard::to_primary_from(text)) {
-                tracing::error!("{err}");
-            }
-        }
-        ClipboardState::System(clipboard) => {
-            if let Err(err) = clipboard
-                .set()
-                .clipboard(LinuxClipboardKind::Primary)
-                .text(text)
-            {
-                tracing::error!("{err}");
-            }
-        }
-        ClipboardState::Local(local) => local.system = text,
-        ClipboardState::Nop => (),
-    }
-}
-
-pub fn get_primary() -> String {
-    #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd"))]
+    #[cfg(windows)]
     {
-        use arboard::{GetExtLinux, LinuxClipboardKind};
-        let mut guard = CLIPBOARD.lock().unwrap();
-        match &mut *guard {
-            ClipboardState::Terminal(clipboard) => clipboard
-                .get()
-                .clipboard(LinuxClipboardKind::Primary)
-                .text()
-                .unwrap_or_default(),
-            ClipboardState::System(clipboard) => clipboard
-                .get()
-                .clipboard(LinuxClipboardKind::Primary)
-                .text()
-                .unwrap_or_default(),
-            ClipboardState::Local(local) => local.primary.clone(),
-            ClipboardState::Nop => String::new(),
+        clipboard_win::set_clipboard(clipboard_win::formats::Unicode, content)?;
+        return Ok(());
+    }
+
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd"
+    ))]
+    {
+        let wayland = std::env::var_os("WAYLAND_DISPLAY");
+
+        let cmd = if wayland.is_some() && which::which("wl-copy").is_ok() {
+            let mut cmd = std::process::Command::new("wl-copy");
+            cmd.args(["--type", "text/plain"]);
+            cmd
+        } else if which::which("xsel").is_ok() {
+            let mut cmd = std::process::Command::new("xsel");
+            cmd.args(["-i", "-b"]);
+            cmd
+        } else if which::which("xclip").is_ok() {
+            let mut cmd = std::process::Command::new("xclip");
+            cmd.args(["-i", "-b", "-selection", "clipboard"]);
+            cmd
+        } else if std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+            return execute!(std::io::stdout(), CopyToClipboard::to_clipboard_from(&text));
+        } else {
+            LOCAL_CLIPBOARD.lock().unwrap().clipboard = text;
+            return Ok(());
+        };
+
+        run_send_to_clipboard_command(cmd, text)
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        execute!(std::io::stdout(), CopyToClipboard::to_clipboard_from(text))
+    }
+}
+
+#[cfg(any(
+    target_os = "linux",
+    target_os = "freebsd",
+    target_os = "netbsd",
+    target_os = "openbsd"
+))]
+pub fn set_primary(text: impl Into<String>) -> Result<(), std::io::Error> {
+    let text: String = text.into();
+    if text.is_empty() {
+        return Ok(());
+    }
+
+    let wayland = std::env::var_os("WAYLAND_DISPLAY");
+
+    let cmd = if wayland.is_some() && which::which("wl-copy").is_ok() {
+        let mut cmd = std::process::Command::new("wl-copy");
+        cmd.args(["-p", "--type", "text/plain"]);
+        cmd
+    } else if which::which("xsel").is_ok() {
+        let mut cmd = std::process::Command::new("xsel");
+        cmd.args(["-i"]);
+        cmd
+    } else if which::which("xclip").is_ok() {
+        let mut cmd = std::process::Command::new("xclip");
+        cmd.args(["-i"]);
+        cmd
+    } else if std::io::IsTerminal::is_terminal(&std::io::stdout()) {
+        return execute!(
+            std::io::stdout(),
+            CopyToClipboard {
+                content: &text,
+                destination: crossterm::clipboard::ClipboardSelection(vec![
+                    crossterm::clipboard::ClipboardType::Primary
+                ])
+            }
+        );
+    } else {
+        LOCAL_CLIPBOARD.lock().unwrap().primary = text;
+        return Ok(());
+    };
+
+    run_send_to_clipboard_command(cmd, text)
+}
+
+pub fn get_contents() -> Result<String, std::io::Error> {
+    #[cfg(windows)]
+    {
+        return Ok(clipboard_win::get_clipboard(
+            clipboard_win::formats::Unicode,
+        )?);
+    }
+
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd"
+    ))]
+    {
+        let wayland = std::env::var_os("WAYLAND_DISPLAY");
+
+        let cmd = if wayland.is_some() && which::which("wl-paste").is_ok() {
+            let mut cmd = std::process::Command::new("wl-paste");
+            cmd.args(["-p", "--no-newline"]);
+            cmd
+        } else if which::which("xsel").is_ok() {
+            let mut cmd = std::process::Command::new("xsel");
+            cmd.args(["-o", "-b"]);
+            cmd
+        } else if which::which("xclip").is_ok() {
+            let mut cmd = std::process::Command::new("xclip");
+            cmd.args(["-o", "-selection", "clipboard"]);
+            cmd
+        } else {
+            return Ok(LOCAL_CLIPBOARD.lock().unwrap().primary.clone());
+        };
+
+        run_copy_from_clipboard_command(cmd)
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        Ok(String::new())
+    }
+}
+
+pub fn get_primary() -> Result<String, std::io::Error> {
+    #[cfg(any(
+        target_os = "linux",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd"
+    ))]
+    {
+        let wayland = std::env::var_os("WAYLAND_DISPLAY");
+
+        let cmd = if wayland.is_some() && which::which("wl-paste").is_ok() {
+            let mut cmd = std::process::Command::new("wl-paste");
+            cmd.args(["-p", "--no-newline"]);
+            cmd
+        } else if which::which("xsel").is_ok() {
+            let mut cmd = std::process::Command::new("xsel");
+            cmd.args(["-o"]);
+            cmd
+        } else if which::which("xclip").is_ok() {
+            let mut cmd = std::process::Command::new("xclip");
+            cmd.args(["-o"]);
+            cmd
+        } else {
+            return Ok(LOCAL_CLIPBOARD.lock().unwrap().primary.clone());
+        };
+
+        run_copy_from_clipboard_command(cmd)
+    }
+
+    #[cfg(not(any(
+        target_os = "linux",
+        target_os = "freebsd",
+        target_os = "netbsd",
+        target_os = "openbsd"
+    )))]
+    Ok(String::new())
+}
+
+fn run_send_to_clipboard_command(
+    mut cmd: std::process::Command,
+    text: String,
+) -> Result<(), std::io::Error> {
+    cmd.stdin(std::process::Stdio::piped());
+    cmd.stdout(std::process::Stdio::null());
+    cmd.stderr(std::process::Stdio::null());
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+
+        unsafe {
+            cmd.pre_exec(|| match libc::setsid() {
+                -1 => Err(std::io::Error::last_os_error()),
+                _ => Ok(()),
+            });
         }
     }
-    #[cfg(not(any(target_os = "linux", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd")))]
-    get_contents()
+
+    let mut child = cmd.spawn()?;
+
+    if let Some(mut stdin) = child.stdin.take() {
+        stdin.write_all(text.as_bytes())?;
+        stdin.flush()?;
+    };
+
+    let output = child.wait_with_output()?;
+
+    if !output.status.success() {
+        tracing::error!("Clipboard exit status: {:?}", output.status.code());
+    }
+
+    Ok(())
+}
+
+fn run_copy_from_clipboard_command(
+    mut cmd: std::process::Command,
+) -> Result<String, std::io::Error> {
+    cmd.stdin(std::process::Stdio::null());
+    cmd.stdout(std::process::Stdio::piped());
+    cmd.stderr(std::process::Stdio::null());
+
+    #[cfg(unix)]
+    {
+        use std::os::unix::process::CommandExt;
+
+        unsafe {
+            cmd.pre_exec(|| match libc::setsid() {
+                -1 => Err(std::io::Error::last_os_error()),
+                _ => Ok(()),
+            });
+        }
+    }
+
+    let child = cmd.spawn()?;
+    let output = child.wait_with_output()?;
+
+    if !output.status.success() {
+        tracing::error!("Clipboard exit status: {:?}", output.status.code());
+    }
+
+    Ok(String::from_utf8_lossy(&output.stdout).into())
 }

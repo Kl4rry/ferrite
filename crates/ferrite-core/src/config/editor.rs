@@ -40,8 +40,6 @@ pub struct Editor {
     pub theme: String,
     #[serde(default = "default_rulers")]
     pub rulers: Vec<u16>,
-    #[serde(default = "get_false")]
-    pub local_clipboard: bool,
     #[serde(default = "get_true")]
     pub show_splash: bool,
     #[serde(default = "get_true")]

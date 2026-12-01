@@ -142,10 +142,6 @@ impl Engine {
 
         let keymap = Keymap::from_editor(&config);
 
-        if config.local_clipboard {
-            ferrite_clipboard::init(ferrite_clipboard::ClipboardKind::Local);
-        }
-
         let themes = EditorTheme::load_themes();
         if !themes.contains_key(&config.theme) {
             config.theme = "default".into();
@@ -2534,6 +2530,5 @@ impl Drop for Engine {
         for job in &mut self.shell_jobs {
             job.1.kill();
         }
-        ferrite_clipboard::uninit();
     }
 }

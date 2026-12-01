@@ -2324,7 +2324,7 @@ impl Buffer {
         self.update_completer(Some(view_id), CompleterEvent::None);
     }
 
-    pub fn copy(&mut self, view_id: ViewId) {
+    pub fn copy(&mut self, view_id: ViewId) -> Result<(), std::io::Error> {
         self.views[view_id].coalesce_cursors();
         let multiple_cursors = self.views[view_id].cursors.len() > 1;
         let mut text = String::new();
@@ -2354,12 +2354,12 @@ impl Buffer {
             }
         }
         #[cfg(target_os = "linux")]
-        ferrite_clipboard::set_primary(text.clone());
-        ferrite_clipboard::set_contents(text);
+        ferrite_clipboard::set_primary(text.clone())?;
+        ferrite_clipboard::set_contents(text)
     }
 
-    pub fn cut(&mut self, view_id: ViewId) {
-        self.copy(view_id);
+    pub fn cut(&mut self, view_id: ViewId) -> Result<(), std::io::Error> {
+        self.copy(view_id)?;
         self.history
             .begin(view_id, self.get_all_cursors(), self.dirty);
 
@@ -2407,13 +2407,15 @@ impl Buffer {
         self.history.finish();
         self.on_file_changed(Some(view_id));
         self.update_completer(Some(view_id), CompleterEvent::None);
+
+        Ok(())
     }
 
-    pub fn paste(&mut self, view_id: ViewId, primary: bool) {
+    pub fn paste(&mut self, view_id: ViewId, primary: bool) -> Result<(), std::io::Error> {
         let text = if primary {
-            ferrite_clipboard::get_primary()
+            ferrite_clipboard::get_primary()?
         } else {
-            ferrite_clipboard::get_contents()
+            ferrite_clipboard::get_contents()?
         };
         let rope = Rope::from_str(&text);
 
@@ -2437,7 +2439,7 @@ impl Buffer {
                 self.insert_text(view_id, &text, true);
             }
             self.history.finish();
-            return;
+            return Ok(());
         }
 
         self.history
@@ -2476,16 +2478,24 @@ impl Buffer {
         self.history.finish();
         self.on_file_changed(Some(view_id));
         self.update_completer(Some(view_id), CompleterEvent::Insert);
+
+        Ok(())
     }
 
-    pub fn paste_with_mouse(&mut self, view_id: ViewId, col: usize, line: usize) {
+    pub fn paste_with_mouse(
+        &mut self,
+        view_id: ViewId,
+        col: usize,
+        line: usize,
+    ) -> Result<(), std::io::Error> {
         self.views[view_id].cursors.clear();
         self.set_cursor_pos(view_id, 0, col, line);
         self.set_anchor_pos(view_id, 0, col, line);
-        self.insert_text(view_id, &ferrite_clipboard::get_primary(), true);
+        self.insert_text(view_id, &ferrite_clipboard::get_primary()?, true);
         self.history.finish();
         self.on_file_changed(Some(view_id));
         self.update_completer(Some(view_id), CompleterEvent::None);
+        Ok(())
     }
 
     // TODO make this not use eof
@@ -2587,7 +2597,7 @@ impl Buffer {
         spawn_cursor: bool,
         column: usize,
         line: usize,
-    ) {
+    ) -> Result<(), std::io::Error> {
         self.history.finish();
         let column = column + self.views[view_id].col_pos as usize;
         let line = line + self.views[view_id].line_pos as usize;
@@ -2607,13 +2617,13 @@ impl Buffer {
             2 => {
                 self.select_word_raw(view_id, cursor_idx);
                 if !spawn_cursor {
-                    self.copy_selection_to_primary(view_id);
+                    self.copy_selection_to_primary(view_id)?;
                 }
             }
             3 => {
                 self.select_line_raw(view_id, cursor_idx);
                 if !spawn_cursor {
-                    self.copy_selection_to_primary(view_id);
+                    self.copy_selection_to_primary(view_id)?;
                 }
             }
             _ => (),
@@ -2621,6 +2631,8 @@ impl Buffer {
 
         self.views[view_id].coalesce_cursors();
         self.hide_completers();
+
+        Ok(())
     }
 
     pub fn handle_drag(&mut self, view_id: ViewId, column: usize, line: usize) {
@@ -2764,13 +2776,20 @@ impl Buffer {
         self.hide_completers();
     }
 
-    pub fn copy_selection_to_primary(&mut self, _view_id: ViewId) {
-        #[cfg(any(target_os = "linux", target_os = "freebsd", target_os = "netbsd", target_os = "openbsd"))]
+    pub fn copy_selection_to_primary(&mut self, _view_id: ViewId) -> Result<(), std::io::Error> {
+        #[cfg(any(
+            target_os = "linux",
+            target_os = "freebsd",
+            target_os = "netbsd",
+            target_os = "openbsd"
+        ))]
         {
             let start = self.views[_view_id].cursors.first().start();
             let end = self.views[_view_id].cursors.first().end();
-            ferrite_clipboard::set_primary(self.rope.byte_slice(start..end).to_string());
+            ferrite_clipboard::set_primary(self.rope.byte_slice(start..end).to_string())?;
         }
+
+        Ok(())
     }
 
     pub fn center_on_main_cursor(&mut self, view_id: ViewId) {

@@ -35,12 +35,12 @@ impl Buffer {
             SelectWord => self.select_word(view_id),
             SelectLine => self.select_line(view_id),
             RemoveLine if !self.read_only => self.remove_line(view_id),
-            Copy => self.copy(view_id),
-            Cut if !self.read_only => self.cut(view_id),
-            Paste if !self.read_only => self.paste(view_id, false),
-            PastePrimary if !self.read_only => self.paste(view_id, true),
+            Copy => self.copy(view_id)?,
+            Cut if !self.read_only => self.cut(view_id)?,
+            Paste if !self.read_only => self.paste(view_id, false)?,
+            PastePrimary if !self.read_only => self.paste(view_id, true)?,
             PasteWithMouse { column, line } if !self.read_only => {
-                self.paste_with_mouse(view_id, column, line)
+                self.paste_with_mouse(view_id, column, line)?
             }
             TabOrIndent { back } if !self.read_only => self.tab_or_indent(view_id, back),
             VerticalScroll { distance } => self.vertical_scroll(view_id, distance),
@@ -51,7 +51,7 @@ impl Buffer {
                 spawn_cursor,
                 column,
                 line,
-            } => self.handle_click(view_id, clicks, spawn_cursor, column, line),
+            } => self.handle_click(view_id, clicks, spawn_cursor, column, line)?,
             DragCell { column, line } => self.handle_drag(view_id, column, line),
             SelectArea { cursor, anchor } => self.select_area(view_id, cursor, anchor),
             NextMatch => self.next_match(view_id),

@@ -248,7 +248,6 @@ fn main() -> Result<ExitCode> {
 
 #[cfg(feature = "tui")]
 fn run_tui(args: &ferrite_cli::Args, rx: mpsc::Receiver<String>) -> Result<()> {
-    ferrite_clipboard::init(ferrite_clipboard::ClipboardKind::System);
     let (event_loop, proxy) = ferrite_term_platform::create_event_loop::<UserEvent>();
     let engine = Engine::new(args, proxy, rx)?;
     let platform =
@@ -261,7 +260,6 @@ fn run_tui(args: &ferrite_cli::Args, rx: mpsc::Receiver<String>) -> Result<()> {
 fn run_gui(args: &ferrite_cli::Args, rx: mpsc::Receiver<String>) -> Result<()> {
     #[cfg(not(target_os = "windows"))]
     maybe_disown(args);
-    ferrite_clipboard::init(ferrite_clipboard::ClipboardKind::System);
     let (event_loop, proxy) = ferrite_winit_wgpu_platform::create_event_loop::<UserEvent>();
     let engine = Engine::new(args, proxy, rx)?;
     let runtime = Runtime::new(engine);

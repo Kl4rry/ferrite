@@ -126,13 +126,15 @@ impl View<Buffer> for EditorView {
                     let new_scroll_pos = scrollable_lines * normalized_pos_y - view_lines / 2.0;
                     buffer.vertical_scroll_to(view_id, new_scroll_pos as f64);
                 } else {
-                    buffer.handle_click(
+                    if let Err(err) = buffer.handle_click(
                         view_id,
                         presses,
                         mouse_interaction.modifiers == KeyModifiers::ALT,
                         cell_position.x.saturating_sub(left_offset),
                         cell_position.y,
-                    );
+                    ) {
+                        tracing::error!("Error handling click: {err}");
+                    }
                 }
             }
             MouseInterctionKind::Press(_) if mouse_interaction.button == MouseButton::Middle => {
@@ -200,7 +202,9 @@ impl View<Buffer> for EditorView {
                 }
             }
             MouseInterctionKind::DragStop if mouse_interaction.button == MouseButton::Left => {
-                buffer.copy_selection_to_primary(view_id);
+                if let Err(err) = buffer.copy_selection_to_primary(view_id) {
+                    tracing::error!("Error copying selection: {err}");
+                }
                 buffer.views[view_id].drag = ViewDrag::None;
             }
             _ => (),
