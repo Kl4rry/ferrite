@@ -2488,9 +2488,11 @@ impl Buffer {
         col: usize,
         line: usize,
     ) -> Result<(), std::io::Error> {
+        let col_pos = self.views[view_id].col_pos.floor() as usize;
+        let line_pos = self.views[view_id].line_pos.floor() as usize;
         self.views[view_id].cursors.clear();
-        self.set_cursor_pos(view_id, 0, col, line);
-        self.set_anchor_pos(view_id, 0, col, line);
+        self.set_cursor_pos(view_id, 0, col + col_pos, line + line_pos);
+        self.set_anchor_pos(view_id, 0, col + col_pos, line + line_pos);
         self.insert_text(view_id, &ferrite_clipboard::get_primary()?, true);
         self.history.finish();
         self.on_file_changed(Some(view_id));
