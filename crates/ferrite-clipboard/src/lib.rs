@@ -161,9 +161,11 @@ pub fn set_primary(text: impl Into<String>) -> Result<(), std::io::Error> {
             }
         }
         ClipboardState::Wayland => {
-            let mut cmd = std::process::Command::new("wl-copy");
-            cmd.args(["-p", "--type", "text/plain"]);
-            run_send_to_clipboard_command(cmd, text)?;
+            // TODO: this does not work for some reason when we already have a wayland window
+            // uncomment this when we have switch to new winit with clipboard support
+            //let mut cmd = std::process::Command::new("wl-copy");
+            //cmd.args(["-p", "--type", "text/plain"]);
+            //run_send_to_clipboard_command(cmd, text)?;
         }
         ClipboardState::Local(local) => local.system = text,
         ClipboardState::Nop => (),
