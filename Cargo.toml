@@ -7,6 +7,7 @@ version = "0.1.0"
 [workspace.dependencies]
 ahash = { version = "0.8.12", default-features = false }
 anyhow = "1.0.68"
+arboard = { version = "3.7.0", default-features = false }
 argh = "0.1.13"
 bitflags = "2.9.1"
 boxcar = "0.2.5"
@@ -15,7 +16,6 @@ bytemuck = "1.20.0"
 cb = { package = "crossbeam-channel", version = "0.5.15" }
 cgmath = "0.18.0"
 chardetng = "0.1.17"
-clipboard-win = "5.4.3"
 content_inspector = "0.2.4"
 cosmic-text = "0.18.0"
 crossterm = "0.29.0"
@@ -24,8 +24,8 @@ directories = "6.0.0"
 dunce = "1.0.4"
 encoding_rs = "0.8.31"
 executable-finder = "0.3.0"
-ferrite-cli = { path = "crates/ferrite-cli" }
 ferrite-clipboard = { path = "crates/ferrite-clipboard" }
+ferrite-cli = { path = "crates/ferrite-cli" }
 ferrite-core = { path = "crates/ferrite-core" }
 ferrite-ctx = { path = "crates/ferrite-ctx" }
 ferrite-geom = { path = "crates/ferrite-geom" }
