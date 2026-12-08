@@ -223,6 +223,7 @@ pub struct Buffer {
     pub last_save_time: SystemTime,
     pub last_drag_selection_scroll: Instant,
     pub completion_source: CompletionSource,
+    pub line_comment_tokens: Arc<[String]>,
     // syntax highlight
     syntax: Option<Syntax>,
     pub history: History,
@@ -252,6 +253,7 @@ impl Clone for Buffer {
             encoding: self.encoding,
             indent: self.indent,
             syntax: Some(syntax),
+            line_comment_tokens: self.line_comment_tokens.clone(),
             history: self.history.clone(),
             conflicts: Arc::new(Mutex::new(self.conflicts.lock().unwrap().clone())),
             last_edit_time: self.last_edit_time,
@@ -285,6 +287,7 @@ impl Default for Buffer {
             read_only_file: false,
             line_ending: DEFAULT_LINE_ENDING,
             syntax: None,
+            line_comment_tokens: Arc::new([]),
             history: History::default(),
             conflicts: Arc::new(Mutex::new(Vec::new())),
             last_edit_time: Instant::now(),
@@ -793,7 +796,7 @@ impl Buffer {
             let new_line_idx = (line_idx + distance).min(self.rope.len_lines().saturating_sub(1));
             if line_idx == new_line_idx {
                 if !expand_selection {
-                    self.views[view_id].cursors[i].collapse();
+                    self.views[view_id].cursors[i] = self.views[view_id].cursors[i].collapse();
                 }
                 continue;
             }
@@ -867,7 +870,7 @@ impl Buffer {
             let (column_idx, line_idx) = self.cursor_byte_pos(view_id, i);
             if line_idx == 0 {
                 if !expand_selection {
-                    self.views[view_id].cursors[i].collapse();
+                    self.views[view_id].cursors[i] = self.views[view_id].cursors[i].collapse();
                 }
                 continue;
             }
@@ -2135,6 +2138,251 @@ impl Buffer {
         self.history.finish();
         self.on_file_changed(Some(view_id));
         self.hide_completers();
+    }
+
+    fn comment_line(&mut self, view_id: ViewId, line_idx: usize, cursor_idx: usize) {
+        // TODO: add preferred start column
+        let arena = ferrite_ctx::Ctx::arena();
+        let Some(comment_token) = self.line_comment_tokens.first() else {
+            return;
+        };
+        let comment_token = ferrite_ctx::format!(in &*arena, "{} ", comment_token);
+
+        let start_of_line_byte_idx = self.rope.line_to_byte(line_idx);
+        let line = self.rope.line(line_idx);
+        let line_without_start_whitespace = line.trim_start_whitespace();
+        let start_of_line_white_space_bytes =
+            line.len_bytes() - line_without_start_whitespace.len_bytes();
+
+        self.history.insert(
+            &mut self.rope,
+            start_of_line_byte_idx + start_of_line_white_space_bytes,
+            &*comment_token,
+        );
+        let cursor = &mut self.views[view_id].cursors[cursor_idx];
+        *cursor = cursor.move_end(comment_token.len() as i64);
+        if cursor.start() > start_of_line_byte_idx {
+            *cursor = cursor.move_start(comment_token.len() as i64);
+        }
+    }
+
+    pub fn comment(&mut self, view_id: ViewId) {
+        let arena = ferrite_ctx::Ctx::arena();
+
+        self.views[view_id].coalesce_cursors();
+        let cursors = self.get_cursors_sorted(view_id);
+        self.history
+            .begin(view_id, self.get_all_cursors(), self.dirty);
+
+        let mut commented_lines = ArenaVec::new_in(&arena);
+
+        for (cursor_loop_index, (cursor, i)) in cursors.iter().copied().enumerate() {
+            let before_len_bytes = self.rope.len_bytes();
+
+            let start_line = self.rope.byte_to_line(cursor.start());
+            let end_line = self.rope.byte_to_line(cursor.end());
+
+            let multiline = start_line != end_line;
+            let skip_last_line = multiline && self.rope.line_to_byte(end_line) == cursor.end();
+
+            let range = if skip_last_line {
+                start_line..end_line
+            } else {
+                start_line..(end_line + 1)
+            };
+
+            for line_idx in range {
+                if commented_lines.contains(&line_idx) {
+                    continue;
+                }
+
+                self.comment_line(view_id, line_idx, i);
+
+                commented_lines.push(line_idx);
+            }
+
+            let after_len_bytes = self.rope.len_bytes();
+            let diff_len_bytes = after_len_bytes as i64 - before_len_bytes as i64;
+            for (_, i) in cursors.iter().copied().skip(cursor_loop_index + 1) {
+                let cursor = &mut self.views[view_id].cursors[i];
+                cursor.position = (cursor.position as i64 + diff_len_bytes) as usize;
+                cursor.anchor = (cursor.anchor as i64 + diff_len_bytes) as usize;
+            }
+        }
+
+        self.update_affinity(view_id);
+
+        if self.views[view_id].clamp_cursor {
+            self.scroll_main_cursor_into_view(view_id);
+        }
+        self.history.finish();
+        self.on_file_changed(Some(view_id));
+        self.update_completer(Some(view_id), CompleterEvent::None);
+    }
+
+    #[must_use]
+    fn uncomment_line(&mut self, view_id: ViewId, line_idx: usize, cursor_idx: usize) -> bool {
+        let start_of_line_byte_idx = self.rope.line_to_byte(line_idx);
+        let line = self.rope.line(line_idx);
+        let line_without_start_whitespace = line.trim_start_whitespace();
+        let Some(comment_token) = self
+            .line_comment_tokens
+            .iter()
+            .find(|comment_token| line_without_start_whitespace.starts_with(comment_token))
+        else {
+            return false;
+        };
+
+        let start_of_line_white_space_bytes =
+            line.len_bytes() - line_without_start_whitespace.len_bytes();
+
+        let start_remove = start_of_line_byte_idx + start_of_line_white_space_bytes;
+        let mut end_remove = start_remove + comment_token.len();
+        let after_remove = self.rope.byte_slice(end_remove..);
+        let mut iter = after_remove.chars();
+        let first = iter.next();
+        let second = iter.next();
+        if let Some(ch) = first
+            && ch.is_whitespace()
+            && let Some(second) = second
+            && !second.is_whitespace()
+        {
+            end_remove += 1;
+        }
+
+        self.history
+            .remove(&mut self.rope, start_remove..end_remove);
+        let cursor = &mut self.views[view_id].cursors[cursor_idx];
+        *cursor = cursor.move_end(-(comment_token.len() as i64));
+        if cursor.start() > start_of_line_byte_idx {
+            *cursor = cursor.move_start(-(comment_token.len() as i64));
+        }
+        true
+    }
+
+    pub fn uncomment(&mut self, view_id: ViewId) {
+        let arena = ferrite_ctx::Ctx::arena();
+
+        self.views[view_id].coalesce_cursors();
+        let cursors = self.get_cursors_sorted(view_id);
+        self.history
+            .begin(view_id, self.get_all_cursors(), self.dirty);
+
+        let mut commented_lines = ArenaVec::new_in(&arena);
+
+        for (cursor_loop_index, (cursor, i)) in cursors.iter().copied().enumerate() {
+            let before_len_bytes = self.rope.len_bytes();
+
+            let start_line = self.rope.byte_to_line(cursor.start());
+            let end_line = self.rope.byte_to_line(cursor.end());
+
+            let multiline = start_line != end_line;
+            let skip_last_line = multiline && self.rope.line_to_byte(end_line) == cursor.end();
+
+            let range = if skip_last_line {
+                start_line..end_line
+            } else {
+                start_line..(end_line + 1)
+            };
+
+            for line_idx in range {
+                if commented_lines.contains(&line_idx) {
+                    continue;
+                }
+
+                if !self.uncomment_line(view_id, line_idx, i) {
+                    continue;
+                }
+
+                commented_lines.push(line_idx);
+            }
+
+            let after_len_bytes = self.rope.len_bytes();
+            let diff_len_bytes = after_len_bytes as i64 - before_len_bytes as i64;
+            for (_, i) in cursors.iter().copied().skip(cursor_loop_index + 1) {
+                let cursor = &mut self.views[view_id].cursors[i];
+                cursor.position = (cursor.position as i64 + diff_len_bytes) as usize;
+                cursor.anchor = (cursor.anchor as i64 + diff_len_bytes) as usize;
+            }
+        }
+
+        self.update_affinity(view_id);
+
+        if self.views[view_id].clamp_cursor {
+            self.scroll_main_cursor_into_view(view_id);
+        }
+        self.history.finish();
+        self.on_file_changed(Some(view_id));
+        self.update_completer(Some(view_id), CompleterEvent::None);
+    }
+
+    pub fn toggle_comment(&mut self, view_id: ViewId) {
+        let arena = ferrite_ctx::Ctx::arena();
+
+        self.views[view_id].coalesce_cursors();
+        let cursors = self.get_cursors_sorted(view_id);
+        self.history
+            .begin(view_id, self.get_all_cursors(), self.dirty);
+
+        let mut commented_lines = ArenaVec::new_in(&arena);
+
+        let mut first = true;
+        let mut uncommenting = true;
+
+        for (cursor_loop_index, (cursor, i)) in cursors.iter().copied().enumerate() {
+            let before_len_bytes = self.rope.len_bytes();
+
+            let start_line = self.rope.byte_to_line(cursor.start());
+            let end_line = self.rope.byte_to_line(cursor.end());
+
+            let multiline = start_line != end_line;
+            let skip_last_line = multiline && self.rope.line_to_byte(end_line) == cursor.end();
+
+            let range = if skip_last_line {
+                start_line..end_line
+            } else {
+                start_line..(end_line + 1)
+            };
+
+            for line_idx in range {
+                if commented_lines.contains(&line_idx) {
+                    continue;
+                }
+
+                if first {
+                    uncommenting = self.uncomment_line(view_id, line_idx, i);
+                    if !uncommenting {
+                        self.comment_line(view_id, line_idx, i);
+                    }
+                    first = false;
+                } else if uncommenting {
+                    if !self.uncomment_line(view_id, line_idx, i) {
+                        continue;
+                    }
+                } else {
+                    self.comment_line(view_id, line_idx, i);
+                }
+
+                commented_lines.push(line_idx);
+            }
+
+            let after_len_bytes = self.rope.len_bytes();
+            let diff_len_bytes = after_len_bytes as i64 - before_len_bytes as i64;
+            for (_, i) in cursors.iter().copied().skip(cursor_loop_index + 1) {
+                let cursor = &mut self.views[view_id].cursors[i];
+                cursor.position = (cursor.position as i64 + diff_len_bytes) as usize;
+                cursor.anchor = (cursor.anchor as i64 + diff_len_bytes) as usize;
+            }
+        }
+
+        self.update_affinity(view_id);
+
+        if self.views[view_id].clamp_cursor {
+            self.scroll_main_cursor_into_view(view_id);
+        }
+        self.history.finish();
+        self.on_file_changed(Some(view_id));
+        self.update_completer(Some(view_id), CompleterEvent::None);
     }
 
     pub fn set_cursor_col(&mut self, view_id: ViewId, cursor_idx: usize, col: usize) {

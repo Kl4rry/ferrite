@@ -236,6 +236,9 @@ pub enum Cmd {
     },
     StageSelectedHunks,
     DebugWords,
+    Comment,
+    Uncomment,
+    ToggleComment,
 }
 
 impl Cmd {
@@ -386,6 +389,9 @@ impl Cmd {
             UnicodeInsert { .. } => "Insert raw unicode code point",
             StageSelectedHunks => "Stage selected hunks",
             DebugWords => "Show list of words parsed from current buffer",
+            Comment => "Add comments to selected lines",
+            Uncomment => "Remove comments on selected lines",
+            ToggleComment => "Toggle comments on selected lines",
         }
     }
 
@@ -515,6 +521,9 @@ impl Cmd {
             UnicodeInsert { .. } => true,
             StageSelectedHunks => false,
             DebugWords => false,
+            Comment => false,
+            Uncomment => false,
+            ToggleComment => false,
         }
     }
 }

@@ -1,21 +1,24 @@
-
 [[language]]
 name = "rust"
 format = "rustfmt --edition 2024"
+line_comment_tokens = ["//", "///", "//!"]
 
 [[language]]
 name = "json"
 format = "jq"
+line_comment_tokens = ["//"]
 
 [[language]]
 name = "cpp"
 format = "clang-format"
 format_selection = "clang-format --offset=%start% --length=%len%"
+line_comment_tokens = ["//"]
 
 [[language]]
 name = "c"
 format = "clang-format"
 format_selection = "clang-format --offset=%start% --length=%len%"
+line_comment_tokens = ["//"]
 
 [[language]]
 name = "markdown"
@@ -24,3 +27,107 @@ auto_trim_whitespace = false
 [[language]]
 name = "diff"
 auto_trim_whitespace = false
+
+[[language]]
+name = "cmake"
+line_comment_tokens = ["#"]
+
+[[language]]
+name = "css"
+
+[[language]]
+name = "glsl"
+line_comment_tokens = ["//"]
+
+[[language]]
+name = "html"
+
+[[language]]
+name = "python"
+line_comment_tokens = ["#"]
+
+[[language]]
+name = "toml"
+line_comment_tokens = ["#"]
+
+[[language]]
+name = "xml"
+
+[[language]]
+name = "yaml"
+line_comment_tokens = ["#"]
+
+[[language]]
+name = "c-sharp"
+line_comment_tokens = ["//"]
+
+[[language]]
+name = "fish"
+line_comment_tokens = ["#"]
+
+[[language]]
+name = "comment"
+
+[[language]]
+name = "javascript"
+line_comment_tokens = ["//"]
+
+[[language]]
+name = "bash"
+line_comment_tokens = ["#"]
+
+[[language]]
+name = "ron"
+line_comment_tokens = ["//"]
+
+[[language]]
+name = "fortran"
+line_comment_tokens = ["C"]
+
+[[language]]
+name = "zig"
+line_comment_tokens = ["//"]
+
+[[language]]
+name = "hyprlang"
+line_comment_tokens = ["#"]
+
+[[language]]
+name = "go"
+line_comment_tokens = ["//"]
+
+[[language]]
+name = "typescript"
+line_comment_tokens = ["//"]
+
+[[language]]
+name = "ini"
+line_comment_tokens = ["#"]
+
+[[language]]
+name = "git-config"
+line_comment_tokens = ["#"]
+
+[[language]]
+name = "git-commit"
+line_comment_tokens = ["#"]
+
+[[language]]
+name = "git-rebase"
+line_comment_tokens = ["#"]
+
+[[language]]
+name = "dockerfile"
+line_comment_tokens = ["#"]
+
+[[language]]
+name = "protobuf"
+line_comment_tokens = ["//"]
+
+[[language]]
+name = "lua"
+line_comment_tokens = ["--"]
+
+[[language]]
+name = "nu"
+line_comment_tokens = ["#"]

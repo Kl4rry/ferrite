@@ -1,4 +1,4 @@
-use std::{fs, path::PathBuf};
+use std::{fs, path::PathBuf, sync::Arc};
 
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,7 @@ pub struct Language {
     pub format_selection: Option<String>,
     pub auto_trim_whitespace: Option<bool>,
     pub auto_format: Option<bool>,
+    pub line_comment_tokens: Option<Arc<[String]>>,
 }
 
 impl Languages {

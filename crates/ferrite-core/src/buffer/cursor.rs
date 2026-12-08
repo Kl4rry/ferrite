@@ -34,6 +34,7 @@ impl Cursor {
         intersects(start1, end1, start2, end2)
     }
 
+    #[must_use]
     pub fn coalesce(self, other: Cursor) -> Self {
         if self.position >= self.anchor {
             Self {
@@ -58,8 +59,41 @@ impl Cursor {
         self.position.max(self.anchor)
     }
 
-    pub fn collapse(&mut self) {
-        self.anchor = self.position;
+    #[must_use]
+    pub fn collapse(&self) -> Self {
+        Self {
+            position: self.position,
+            anchor: self.position,
+            affinity: self.affinity,
+        }
+    }
+
+    #[must_use]
+    pub fn move_end(&self, distance: i64) -> Self {
+        let mut output = *self;
+        if self.position > self.anchor {
+            output.position = (self.position as i64 + distance) as usize;
+        } else if self.position < self.anchor {
+            output.anchor = (self.anchor as i64 + distance) as usize;
+        } else {
+            output.position = (self.position as i64 + distance) as usize;
+            output.anchor = (self.anchor as i64 + distance) as usize;
+        }
+        output
+    }
+
+    #[must_use]
+    pub fn move_start(&self, distance: i64) -> Self {
+        let mut output = *self;
+        if self.position < self.anchor {
+            output.position = (self.position as i64 + distance) as usize;
+        } else if self.position > self.anchor {
+            output.anchor = (self.anchor as i64 + distance) as usize;
+        } else {
+            output.position = (self.position as i64 + distance) as usize;
+            output.anchor = (self.anchor as i64 + distance) as usize;
+        }
+        output
     }
 }
 

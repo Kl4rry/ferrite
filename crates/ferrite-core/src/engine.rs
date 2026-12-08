@@ -1098,6 +1098,23 @@ impl Engine {
                     self.palette.set_error("Error pane is not a text buffer");
                 }
             }
+            input @ Cmd::Comment | input @ Cmd::Uncomment | input @ Cmd::ToggleComment => {
+                if let PaneKind::Buffer(buffer_id, view_id) =
+                    self.workspace.panes.get_current_pane()
+                {
+                    let buffer_lang_name = self.workspace.buffers[buffer_id].language_name();
+                    for language in &self.config.languages.languages {
+                        if let Some(line_comment_tokens) = &language.line_comment_tokens
+                            && language.name == buffer_lang_name
+                        {
+                            let buffer = &mut self.workspace.buffers[buffer_id];
+                            buffer.line_comment_tokens = line_comment_tokens.clone();
+                            let _ = buffer.handle_input(view_id, input);
+                            return;
+                        }
+                    }
+                }
+            }
             input => {
                 if matches!(
                     input,
@@ -1296,7 +1313,14 @@ impl Engine {
         let PaneKind::Buffer(buffer_id, view_id) = self.workspace.panes.get_current_pane() else {
             return;
         };
-        let buffer_lang = self.workspace.buffers[buffer_id].language_name();
+
+        let buffer = &mut self.workspace.buffers[buffer_id];
+        if buffer.read_only {
+            self.palette.set_error("Cannot format read-only buffer");
+            return;
+        }
+
+        let buffer_lang = buffer.language_name();
         let config = self.config.languages.from_name(buffer_lang);
         let Some(config) = config else {
             self.palette
@@ -1307,17 +1331,23 @@ impl Engine {
 
         let Some(fmt) = &config.format_selection else {
             self.palette
-                .set_error(format!("No selection formatter found for `{buffer_lang}`"));
+                .set_error("No selection formatter found for `{buffer_lang}`");
             return;
         };
 
-        if let Err(err) = self.workspace.buffers[buffer_id].format_selection(view_id, fmt) {
+        if let Err(err) = buffer.format_selection(view_id, fmt) {
             self.palette.set_error(err);
         }
     }
 
     pub fn format_buffer(&mut self, buffer_id: BufferId, view_id: ViewId) {
-        let buffer_lang = self.workspace.buffers[buffer_id].language_name();
+        let buffer = &mut self.workspace.buffers[buffer_id];
+        if buffer.read_only {
+            self.palette.set_error("Cannot format read-only buffer");
+            return;
+        }
+
+        let buffer_lang = buffer.language_name();
         let config = self.config.languages.from_name(buffer_lang);
         let Some(config) = config else {
             self.palette
@@ -1331,7 +1361,7 @@ impl Engine {
             return;
         };
 
-        if let Err(err) = self.workspace.buffers[buffer_id].format(Some(view_id), fmt) {
+        if let Err(err) = buffer.format(Some(view_id), fmt) {
             self.palette.set_error(err);
         }
     }
@@ -1758,6 +1788,7 @@ impl Engine {
         let mut buffer = Buffer::builder()
             .with_text(Editor::DEFAULT)
             .with_name("default_config.toml")
+            .read_only(true)
             .build()
             .unwrap();
         let view_id = buffer.create_view();
@@ -1779,6 +1810,7 @@ impl Engine {
         let mut buffer = Buffer::builder()
             .with_text(Languages::DEFAULT)
             .with_name("default_languages.toml")
+            .read_only(true)
             .build()
             .unwrap();
         let view_id = buffer.create_view();
@@ -1807,6 +1839,7 @@ impl Engine {
         let mut buffer = Buffer::builder()
             .with_text(&content)
             .with_name("default_keymap.toml")
+            .read_only(true)
             .build()
             .unwrap();
         let view_id = buffer.create_view();

@@ -80,6 +80,9 @@ impl Buffer {
             Cmd::StageSelectedHunks if !self.read_only => {
                 self.stage_selected_hunks(view_id)?;
             }
+            Cmd::Comment if !self.read_only => self.comment(view_id),
+            Cmd::Uncomment if !self.read_only => self.uncomment(view_id),
+            Cmd::ToggleComment if !self.read_only => self.toggle_comment(view_id),
             Nop => (),
             _ => return Ok(()), // if we do nothing it should not count as an interact
         }

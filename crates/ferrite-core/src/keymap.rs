@@ -165,6 +165,12 @@ pub fn get_default_chords() -> Vec<(Key, Cmd, bool, InputContext)> {
             false,
             InputContext::Edit,
         ),
+        (
+            Key::new(KeyCode::Char('i'), KeyModifiers::CONTROL),
+            Cmd::ToggleComment,
+            false,
+            InputContext::Edit,
+        ),
     ]
 }
 
