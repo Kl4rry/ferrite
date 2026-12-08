@@ -1,4 +1,4 @@
-use std::process::Command;
+use std::{path::Path, process::Command};
 
 #[profiling::function]
 pub fn get_current_branch() -> Option<String> {
@@ -58,9 +58,10 @@ pub fn get_git_directory() -> Option<String> {
 }
 
 #[profiling::function]
-pub fn get_repo_directory() -> Option<String> {
+pub fn get_repo_directory(path: impl AsRef<Path>) -> Option<String> {
     match Command::new("git")
         .args(["rev-parse", "--show-toplevel"])
+        .current_dir(path)
         .output()
     {
         Ok(output) => {

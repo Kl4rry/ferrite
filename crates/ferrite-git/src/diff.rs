@@ -26,11 +26,17 @@ impl<'a> imara_diff::TokenSource for RopeLineTokenSource<'a> {
 }
 
 pub fn get_path_in_repo(path: impl AsRef<Path>) -> Result<String, std::io::Error> {
-    let Some(repo_dir) = crate::repo::get_repo_directory() else {
+    let path = path.as_ref();
+
+    let Some(parent) = path.parent() else {
+        return Err(std::io::Error::other("path has no parent"));
+    };
+
+    let Some(repo_dir) = crate::repo::get_repo_directory(parent) else {
         return Err(std::io::Error::other("no git repo found"));
     };
     // TODO: this will not work if the name of the file is not valid utf-8
-    let path = path.as_ref().to_string_lossy();
+    let path = path.to_string_lossy();
     Ok(path
         .trim_start_matches(&format!("{}/", repo_dir))
         .to_string())
@@ -38,10 +44,16 @@ pub fn get_path_in_repo(path: impl AsRef<Path>) -> Result<String, std::io::Error
 
 #[profiling::function]
 pub fn get_diff_base(path: impl AsRef<Path>) -> Result<Rope, std::io::Error> {
-    let path = get_path_in_repo(&path)?;
+    let path = path.as_ref();
+    let repo_path = get_path_in_repo(path)?;
+
+    let Some(parent) = Path::new(&path).parent() else {
+        return Err(std::io::Error::other("path has no parent"));
+    };
 
     let output = Command::new("git")
-        .args(["show", "--textconv", &format!(":{path}")])
+        .args(["show", "--textconv", &format!(":{repo_path}")])
+        .current_dir(parent)
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .output()?;
