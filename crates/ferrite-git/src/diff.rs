@@ -124,6 +124,11 @@ pub fn stage_line_range(
     path: impl AsRef<Path>,
     line_range: std::range::Range<usize>,
 ) -> Result<(), std::io::Error> {
+    let path = path.as_ref();
+    let Some(parent) = path.parent() else {
+        return Err(std::io::Error::other("path has no parent"));
+    };
+
     let patch = patch_from_line_range(after, path, line_range)?;
 
     let mut tmp_file_name: String = ".".into();
@@ -144,14 +149,18 @@ pub fn stage_line_range(
         error?;
     }
 
-    let result = apply_patch_to_index(&tmp_file_name);
+    let result = apply_patch_to_index(&tmp_file_name, parent);
     fs::remove_file(&tmp_file_name)?;
     result
 }
 
-fn apply_patch_to_index(tmp_file_name: &str) -> Result<(), std::io::Error> {
+fn apply_patch_to_index(
+    tmp_file_name: &str,
+    current_dir: impl AsRef<Path>,
+) -> Result<(), std::io::Error> {
     let output = Command::new("git")
         .args(["apply", "--cached", tmp_file_name])
+        .current_dir(current_dir)
         .output()?;
     if !output.status.success() {
         return Err(std::io::Error::other(String::from_utf8_lossy(
