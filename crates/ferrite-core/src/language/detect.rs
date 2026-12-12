@@ -36,7 +36,9 @@ fn score_languages(possible_matches: &[&'static str], text: &Rope) -> Option<(&'
 #[profiling::function]
 pub fn detect_language(possible_matches: &[&'static str], text: Rope) -> Option<&'static str> {
     tracing::debug!("possible_matches: {possible_matches:?}");
-    let (language, score) = score_languages(possible_matches, &text)?;
+    let Some((language, score)) = score_languages(possible_matches, &text) else {
+        return possible_matches.first().map(|v| &**v);
+    };
     tracing::debug!("top scoring language: {} {}", language, score);
-    if score > 10 { Some(language) } else { None }
+    return Some(language);
 }

@@ -808,15 +808,14 @@ impl Engine {
                         if let Ok(spaces) = indent.parse::<NonZeroUsize>() {
                             self.workspace.buffers[buffer_id].indent = Indentation::Spaces(spaces);
                         } else if indent == "tabs" {
-                            self.workspace.buffers[buffer_id].indent =
-                                Indentation::Tabs(NonZeroUsize::new(1).unwrap());
+                            self.workspace.buffers[buffer_id].indent = Indentation::Tabs;
                         } else {
                             self.palette
                                 .set_error("Indentation must be a number or `tabs`");
                         }
                     }
                     None => match self.workspace.buffers[buffer_id].indent {
-                        Indentation::Tabs(_) => self.palette.set_msg("tabs"),
+                        Indentation::Tabs => self.palette.set_msg("tabs"),
                         Indentation::Spaces(amount) => {
                             self.palette.set_msg(format!("{} space(s)", amount))
                         }
@@ -1623,6 +1622,7 @@ impl Engine {
         match Buffer::builder()
             .with_blame(true)
             .from_file(&real_path)
+            .with_config(&self.config)
             .build()
         {
             Ok(mut buffer) => {

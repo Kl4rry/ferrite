@@ -6,6 +6,7 @@ always_prompt_on_exit = false
 case_insensitive_search = true
 render_whitespace = "trailing"
 line_number = "absolute"
+defualt_indent = { spaces = 4 }
 pipe_shell_palette = true
 auto_trim_whitespace = true
 auto_format = false

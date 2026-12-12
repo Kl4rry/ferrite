@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fs, path::PathBuf};
+use std::{collections::HashMap, fs, num::NonZeroUsize, path::PathBuf};
 
 use anyhow::Result;
 use ferrite_utility::vec1::Vec1;
@@ -61,6 +61,8 @@ pub struct Editor {
     #[serde(default)]
     pub line_number: LineNumber,
     #[serde(default)]
+    pub default_indent: IndentKind,
+    #[serde(default)]
     pub render_whitespace: RenderWhitespace,
     #[serde(default)]
     pub picker: PickerConfig,
@@ -106,6 +108,19 @@ pub enum LineNumber {
     Absolute,
     None,
     Relative,
+}
+
+#[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum IndentKind {
+    Spaces(NonZeroUsize),
+    Tabs,
+}
+
+impl Default for IndentKind {
+    fn default() -> Self {
+        Self::Spaces(NonZeroUsize::new(4).unwrap())
+    }
 }
 
 #[derive(Serialize, Deserialize, Default, Clone, Copy, Debug, PartialEq, Eq)]
@@ -274,5 +289,24 @@ mod tests {
     #[test]
     fn default_config() {
         let _ = Editor::default();
+    }
+
+    #[test]
+    fn indent_kind() {
+        #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+        struct Outer {
+            item: Item,
+        }
+        #[derive(Clone, Copy, Debug, Serialize, Deserialize)]
+        struct Item {
+            indent1: IndentKind,
+            indent2: IndentKind,
+        }
+
+        let item = Item {
+            indent1: IndentKind::Tabs,
+            indent2: IndentKind::Spaces(NonZeroUsize::new(4).unwrap()),
+        };
+        eprintln!("{}", toml::to_string(&Outer { item }).unwrap());
     }
 }

@@ -37,6 +37,7 @@ use crate::{
         search::SearchOptions,
     },
     cmd::LineMoveDir,
+    config::editor::IndentKind,
     event_loop_proxy::{EventLoopProxy, UserEvent, get_proxy},
     git::diff::GitDiff,
     language::detect::detect_language,
@@ -381,7 +382,6 @@ impl Buffer {
         };
 
         let mut new = Self {
-            indent: Indentation::detect_indent_rope(rope.slice(..)),
             rope,
             read_only_file,
             read_only: builder.read_only,
@@ -403,6 +403,23 @@ impl Buffer {
         if builder.syntax {
             new.auto_detect_language();
         }
+
+        let name = new.language_name();
+        if let Some(config) = &builder.config {
+            let indent_kind = config
+                .languages
+                .languages
+                .iter()
+                .find(|language| language.name == name)
+                .and_then(|language| language.default_indent)
+                .unwrap_or_else(|| config.editor.default_indent);
+            let default = match indent_kind {
+                IndentKind::Spaces(spaces) => Indentation::Spaces(spaces),
+                IndentKind::Tabs => Indentation::Tabs,
+            };
+            new.indent = Indentation::detect_indent_rope(new.rope().slice(..), default);
+        }
+
         Ok(new)
     }
 

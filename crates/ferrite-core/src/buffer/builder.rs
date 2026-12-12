@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use crate::buffer::Buffer;
+use crate::{buffer::Buffer, config::Config};
 
 pub(super) enum Source<'a> {
     Bytes(&'a [u8]),
@@ -17,6 +17,7 @@ pub struct BufferBuilder<'a> {
     pub(super) name: Option<String>,
     pub(super) blame: bool,
     pub(super) syntax: bool,
+    pub(super) config: Option<&'a Config>,
 }
 
 impl Default for BufferBuilder<'_> {
@@ -29,6 +30,7 @@ impl Default for BufferBuilder<'_> {
             name: None,
             blame: false,
             syntax: true,
+            config: None,
         }
     }
 }
@@ -86,6 +88,11 @@ impl<'a> BufferBuilder<'a> {
 
     pub fn with_blame(&'a mut self, blame: bool) -> &'a mut Self {
         self.blame = blame;
+        self
+    }
+
+    pub fn with_config(&'a mut self, config: &'a Config) -> &'a mut Self {
+        self.config = Some(config);
         self
     }
 

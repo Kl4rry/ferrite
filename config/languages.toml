@@ -13,12 +13,14 @@ name = "cpp"
 format = "clang-format"
 format_selection = "clang-format --offset=%start% --length=%len%"
 line_comment_tokens = ["//"]
+default_indent = { spaces = 2 }
 
 [[language]]
 name = "c"
 format = "clang-format"
 format_selection = "clang-format --offset=%start% --length=%len%"
 line_comment_tokens = ["//"]
+default_indent = { spaces = 2 }
 
 [[language]]
 name = "markdown"
@@ -56,6 +58,7 @@ name = "xml"
 [[language]]
 name = "yaml"
 line_comment_tokens = ["#"]
+default_indent = { spaces = 2 }
 
 [[language]]
 name = "c-sharp"

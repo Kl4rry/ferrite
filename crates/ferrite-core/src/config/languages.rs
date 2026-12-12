@@ -3,6 +3,8 @@ use std::{fs, path::PathBuf, sync::Arc};
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
 
+use crate::config::editor::IndentKind;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Languages {
     #[serde(rename = "language")]
@@ -17,6 +19,7 @@ pub struct Language {
     pub auto_trim_whitespace: Option<bool>,
     pub auto_format: Option<bool>,
     pub line_comment_tokens: Option<Arc<[String]>>,
+    pub default_indent: Option<IndentKind>,
 }
 
 impl Languages {
