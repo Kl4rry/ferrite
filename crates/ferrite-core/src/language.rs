@@ -403,7 +403,7 @@ impl Pattern {
 }
 
 #[profiling::function]
-pub fn get_language_from_path(path: impl AsRef<Path>) -> Option<&'static str> {
+pub fn get_language_from_path(path: impl AsRef<Path>) -> Vec<&'static str> {
     use Pattern::*;
     static LANGUAGES: &[(Pattern, &str)] = &[
         (Suffix(".rs"), "rust"),
@@ -433,6 +433,7 @@ pub fn get_language_from_path(path: impl AsRef<Path>) -> Option<&'static str> {
         (Name("hyprpaper.conf"), "hyprlang"),
         (Name("COMMIT_EDITMSG"), "git-commit"),
         (Name("git-rebase-todo"), "git-rebase"),
+        (Contains("git diff"), "diff"),
         // cmake
         (Name("CMakeLists.txt"), "cmake"),
         (Suffix(".cmake"), "cmake"),
@@ -507,12 +508,17 @@ pub fn get_language_from_path(path: impl AsRef<Path>) -> Option<&'static str> {
         (Name("rclone.conf"), "ini"),
     ];
 
-    let path = path.as_ref().file_name()?.to_string_lossy();
+    let path = match path.as_ref().file_name() {
+        Some(path) => path.to_string_lossy(),
+        None => return Vec::new(),
+    };
+
     LANGUAGES
         .iter()
-        .find(|(suffix, _)| suffix.matches(&path))
+        .filter(|(suffix, _)| suffix.matches(&path))
         .map(|(_, lang)| lang)
         .copied()
+        .collect()
 }
 
 #[profiling::function]

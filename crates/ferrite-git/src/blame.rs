@@ -90,7 +90,6 @@ impl Default for BlameHunk {
     }
 }
 
-#[profiling::function]
 fn parse_one_blame(porcelain: &[&str]) -> Result<BlameHunk> {
     let mut blame = BlameHunk::default();
 

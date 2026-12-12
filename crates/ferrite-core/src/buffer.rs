@@ -401,31 +401,42 @@ impl Buffer {
             new.update_line_diff(true);
         }
         if builder.syntax {
-            new.auto_detect_language(true, true);
+            new.auto_detect_language();
         }
         Ok(new)
     }
 
-    pub fn auto_detect_language(&mut self, from_name: bool, from_content: bool) {
+    pub fn auto_detect_language(&mut self) {
         if self.syntax.is_none() {
             self.syntax = Some(Syntax::new(get_proxy()));
         }
-        if from_name {
-            profiling::scope!("from name");
-            if let Some(path) = self.file().or_else(|| Some(Path::new(self.name())))
-                && let Some(language) = get_language_from_path(path)
-                && let Err(err) = self.syntax.as_mut().unwrap().set_language(language)
-            {
-                tracing::error!("Error setting language: {err}");
-            }
-            let syntax = self.syntax.as_mut().unwrap();
-            syntax.update_text(self.rope.clone());
+
+        let mut possible_matches = Vec::new();
+
+        if let Some(path) = self.file().or_else(|| Some(Path::new(self.name()))) {
+            possible_matches = get_language_from_path(path);
         }
 
-        if from_content {
+        if possible_matches.len() == 1 {
+            match self
+                .syntax
+                .as_mut()
+                .unwrap()
+                .set_language(possible_matches[0])
+            {
+                Ok(()) => {
+                    let syntax = self.syntax.as_mut().unwrap();
+                    syntax.update_text(self.rope.clone());
+                }
+                Err(err) => tracing::error!("Error setting language: {err}"),
+            }
+            return;
+        }
+
+        {
             profiling::scope!("from content");
             let syntax = self.syntax.as_mut().unwrap();
-            if let Some(language) = detect_language(syntax.get_language_name(), self.rope.clone())
+            if let Some(language) = detect_language(&possible_matches, self.rope.clone())
                 && let Err(err) = syntax.set_language(language)
             {
                 tracing::error!("Error setting language: {err}");
@@ -3243,7 +3254,7 @@ impl Buffer {
     pub fn mark_saved(&mut self, id: u64) {
         self.dirty = self.history.save(id);
         if self.language_name() == "text" {
-            self.auto_detect_language(true, false);
+            self.auto_detect_language();
         }
         self.last_save_time = SystemTime::now();
     }

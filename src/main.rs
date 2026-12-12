@@ -253,6 +253,7 @@ fn run_tui(args: &ferrite_cli::Args, rx: mpsc::Receiver<String>) -> Result<()> {
     let engine = Engine::new(args, proxy, rx)?;
     let platform =
         ferrite_term_platform::TermPlatform::new(engine, update, input, layout, start_of_frame)?;
+    profiling::finish_frame!();
     platform.run(event_loop);
     Ok(())
 }
@@ -266,6 +267,7 @@ fn run_gui(args: &ferrite_cli::Args, rx: mpsc::Receiver<String>) -> Result<()> {
     let engine = Engine::new(args, proxy, rx)?;
     let runtime = Runtime::new(engine);
     let platform = ferrite_winit_wgpu_platform::WinitWgpuPlatform::default();
+    profiling::finish_frame!();
     platform.run(event_loop, runtime, update, input, layout, start_of_frame);
     Ok(())
 }
