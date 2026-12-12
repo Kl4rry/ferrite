@@ -158,6 +158,12 @@ impl Syntax {
             return Ok(());
         }
 
+        if let Some(current) = self.get_language_name()
+            && current == language
+        {
+            return Ok(());
+        }
+
         let languages = get_available_languages();
         if !languages.contains(&language) {
             bail!("Unknown language: `{language}`");
