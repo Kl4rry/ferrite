@@ -15,6 +15,7 @@ use unicode_width::UnicodeWidthStr;
 
 use super::{centered_text_view::CenteredTextView, editor_view::EditorView};
 use crate::{
+    buffer::LanguageAutoDetect,
     config::editor::Editor,
     picker::{Matchable, Picker, Preview},
     theme::EditorTheme,
@@ -360,7 +361,7 @@ where
                 Some(Preview::SharedBuffer(buffer)) => {
                     let mut guard = buffer.lock().unwrap();
                     if !guard.has_syntax() {
-                        guard.auto_detect_language();
+                        guard.auto_detect_language(LanguageAutoDetect::All);
                     }
                     let view_id = guard.get_first_view_or_create();
                     let mut preview = EditorView::new(

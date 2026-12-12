@@ -40,7 +40,7 @@ use crate::{
     config::editor::IndentKind,
     event_loop_proxy::{EventLoopProxy, UserEvent, get_proxy},
     git::diff::GitDiff,
-    language::detect::detect_language,
+    language::{detect::detect_language, get_available_languages},
     workspace::persistance,
 };
 
@@ -401,7 +401,7 @@ impl Buffer {
             new.update_line_diff(true);
         }
         if builder.syntax {
-            new.auto_detect_language();
+            new.auto_detect_language(LanguageAutoDetect::All);
         }
 
         let name = new.language_name();
@@ -423,34 +423,46 @@ impl Buffer {
         Ok(new)
     }
 
-    pub fn auto_detect_language(&mut self) {
+    pub fn auto_detect_language(&mut self, auto_detect_settings: LanguageAutoDetect) {
         if self.syntax.is_none() {
             self.syntax = Some(Syntax::new(get_proxy()));
         }
 
         let mut possible_matches = Vec::new();
 
-        if let Some(path) = self.file().or_else(|| Some(Path::new(self.name()))) {
-            possible_matches = get_language_from_path(path);
-        }
-
-        if possible_matches.len() == 1 {
-            match self
-                .syntax
-                .as_mut()
-                .unwrap()
-                .set_language(possible_matches[0])
-            {
-                Ok(()) => {
-                    let syntax = self.syntax.as_mut().unwrap();
-                    syntax.update_text(self.rope.clone());
-                }
-                Err(err) => tracing::error!("Error setting language: {err}"),
+        if matches!(
+            auto_detect_settings,
+            LanguageAutoDetect::Path | LanguageAutoDetect::All
+        ) {
+            if let Some(path) = self.file().or_else(|| Some(Path::new(self.name()))) {
+                possible_matches = get_language_from_path(path);
             }
-            return;
+
+            if possible_matches.len() == 1 {
+                match self
+                    .syntax
+                    .as_mut()
+                    .unwrap()
+                    .set_language(possible_matches[0])
+                {
+                    Ok(()) => {
+                        let syntax = self.syntax.as_mut().unwrap();
+                        syntax.update_text(self.rope.clone());
+                    }
+                    Err(err) => tracing::error!("Error setting language: {err}"),
+                }
+                return;
+            }
         }
 
-        {
+        if matches!(
+            auto_detect_settings,
+            LanguageAutoDetect::Content | LanguageAutoDetect::All
+        ) {
+            if possible_matches.is_empty() {
+                possible_matches = get_available_languages();
+            }
+
             profiling::scope!("from content");
             let syntax = self.syntax.as_mut().unwrap();
             if let Some(language) = detect_language(&possible_matches, self.rope.clone())
@@ -3271,7 +3283,7 @@ impl Buffer {
     pub fn mark_saved(&mut self, id: u64) {
         self.dirty = self.history.save(id);
         if self.language_name() == "text" {
-            self.auto_detect_language();
+            self.auto_detect_language(LanguageAutoDetect::Path);
         }
         self.last_save_time = SystemTime::now();
     }
@@ -4066,6 +4078,13 @@ enum Skipping {
     WordChar,
     Other,
     None,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LanguageAutoDetect {
+    Path,
+    Content,
+    All,
 }
 
 /// Copied from core internals

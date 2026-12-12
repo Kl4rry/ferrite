@@ -21,7 +21,7 @@ fn score_languages(possible_matches: &[&'static str], text: &Rope) -> Option<(&'
 
         let mut total = 0;
         for (pattern, score) in patterns {
-            if pattern.is_match(&text_short) {
+            for _ in pattern.find_iter(&text_short) {
                 total += score;
             }
         }
@@ -40,5 +40,5 @@ pub fn detect_language(possible_matches: &[&'static str], text: Rope) -> Option<
         return possible_matches.first().map(|v| &**v);
     };
     tracing::debug!("top scoring language: {} {}", language, score);
-    return Some(language);
+    if score > 5 { Some(language) } else { None }
 }
