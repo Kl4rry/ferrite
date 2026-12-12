@@ -967,7 +967,12 @@ impl Engine {
                 };
                 let _ = self.workspace.buffers[buffer_id].handle_input(view_id, Cmd::RevertBuffer);
             }
-            Cmd::GitReload => self.git_watcher.force_reload(),
+            Cmd::GitReload => {
+                self.git_watcher.force_reload();
+                for buffer in self.workspace.buffers.values_mut() {
+                    buffer.update_line_diff(true);
+                }
+            }
             Cmd::SwitchPane { direction } => {
                 self.workspace
                     .panes
