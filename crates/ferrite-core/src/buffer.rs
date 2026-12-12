@@ -994,7 +994,7 @@ impl Buffer {
         self.views[view_id].cursors[cursor_idx].anchor = start_byte_idx;
     }
 
-    pub fn select_word(&mut self, view_id: ViewId) {
+    pub fn select_word(&mut self, view_id: ViewId, match_whole_word: bool) {
         self.history.finish();
         self.views[view_id].coalesce_cursors();
         let has_selection = self.views[view_id]
@@ -1031,7 +1031,7 @@ impl Buffer {
                     SearchOptions {
                         case_insensitive: false,
                         stop_at_first: true,
-                        match_whole_word: selection_is_whole_word,
+                        match_whole_word: selection_is_whole_word && match_whole_word,
                     },
                 )
                 .into_iter()

@@ -225,8 +225,21 @@ pub fn get_default_mappings() -> Vec<(Key, Cmd, bool, InputContext)> {
             InputContext::Edit,
         ),
         (
+            Key::new(
+                KeyCode::Char('d'),
+                KeyModifiers::CONTROL | KeyModifiers::SHIFT,
+            ),
+            Cmd::SelectWord {
+                match_whole_word: true,
+            },
+            false,
+            InputContext::Edit,
+        ),
+        (
             Key::new(KeyCode::Char('d'), KeyModifiers::CONTROL),
-            Cmd::SelectWord,
+            Cmd::SelectWord {
+                match_whole_word: false,
+            },
             false,
             InputContext::Edit,
         ),

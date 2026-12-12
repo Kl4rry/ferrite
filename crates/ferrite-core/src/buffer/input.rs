@@ -32,7 +32,7 @@ impl Buffer {
             Eof { expand_selection } => self.eof(view_id, expand_selection),
             Start { expand_selection } => self.start(view_id, expand_selection),
             SelectAll => self.select_all(view_id),
-            SelectWord => self.select_word(view_id),
+            SelectWord { match_whole_word } => self.select_word(view_id, match_whole_word),
             SelectLine => self.select_line(view_id),
             RemoveLine if !self.read_only => self.remove_line(view_id),
             Copy => self.copy(view_id)?,

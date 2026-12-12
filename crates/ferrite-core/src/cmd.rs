@@ -167,7 +167,9 @@ pub enum Cmd {
     },
     SelectAll,
     SelectLine,
-    SelectWord,
+    SelectWord {
+        match_whole_word: bool,
+    },
     RemoveLine,
     Cut,
     PasteWithMouse {
@@ -279,7 +281,7 @@ impl Cmd {
             SelectAll => "Select all",
             SelectLine => "Select line",
             RemoveLine => "Remove line",
-            SelectWord => "Select word",
+            SelectWord { .. } => "Select word",
             Copy => "Cpy",
             Cut => "Cut",
             Paste => "Paste",
@@ -426,7 +428,7 @@ impl Cmd {
             Start { .. } => false,
             SelectAll => false,
             SelectLine => true,
-            SelectWord => true,
+            SelectWord { .. } => true,
             RemoveLine => true,
             Copy => false,
             Cut => false,
