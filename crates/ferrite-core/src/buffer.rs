@@ -227,6 +227,7 @@ pub struct Buffer {
     pub line_comment_tokens: Arc<[String]>,
     // syntax highlight
     syntax: Option<Syntax>,
+    pub language_overridden: bool,
     pub history: History,
     // A flag to stop buffers from being autodeleted used so
     // that empty buffers tied to shell jobs do not get deleted
@@ -254,6 +255,7 @@ impl Clone for Buffer {
             encoding: self.encoding,
             indent: self.indent,
             syntax: Some(syntax),
+            language_overridden: self.language_overridden,
             line_comment_tokens: self.line_comment_tokens.clone(),
             history: self.history.clone(),
             conflicts: Arc::new(Mutex::new(self.conflicts.lock().unwrap().clone())),
@@ -288,6 +290,7 @@ impl Default for Buffer {
             read_only_file: false,
             line_ending: DEFAULT_LINE_ENDING,
             syntax: None,
+            language_overridden: false,
             line_comment_tokens: Arc::new([]),
             history: History::default(),
             conflicts: Arc::new(Mutex::new(Vec::new())),
@@ -3865,7 +3868,11 @@ impl Buffer {
             line_pos: self.line_pos(view_id),
             col_pos: self.col_pos(view_id),
             indent: self.indent,
-            language: self.language_name().into(),
+            language: if self.language_overridden {
+                Some(self.language_name().into())
+            } else {
+                None
+            },
             last_interact_time: self.last_interact_time,
         })
     }
@@ -3880,8 +3887,9 @@ impl Buffer {
         buffer_data.col_pos = self.col_pos(view_id);
         buffer_data.indent = self.indent;
         buffer_data.last_interact_time = self.last_interact_time;
-        if self.language_name() != buffer_data.language {
-            buffer_data.language = self.language_name().into();
+        if self.language_overridden && Some(self.language_name()) != buffer_data.language.as_deref()
+        {
+            buffer_data.language = Some(self.language_name().into());
         }
     }
 
@@ -3893,8 +3901,11 @@ impl Buffer {
     }
 
     pub fn load_buffer_data(&mut self, buffer_data: &persistance::Buffer) {
-        if let Err(err) = self.set_langauge(&buffer_data.language, get_proxy()) {
-            tracing::error!("Error loading buffer data: {err}");
+        if let Some(lang) = &buffer_data.language {
+            if let Err(err) = self.set_langauge(&lang, get_proxy()) {
+                tracing::error!("Error loading buffer data: {err}");
+            }
+            self.language_overridden = true;
         }
         self.indent = buffer_data.indent;
         self.last_interact_time = buffer_data.last_interact_time;

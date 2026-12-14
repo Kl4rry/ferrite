@@ -772,11 +772,11 @@ impl Engine {
                 };
                 match language {
                     Some(language) => {
-                        if let Err(err) = self.workspace.buffers[buffer_id]
-                            .set_langauge(&language, self.proxy.dup())
-                        {
+                        let buffer = &mut self.workspace.buffers[buffer_id];
+                        if let Err(err) = buffer.set_langauge(&language, self.proxy.dup()) {
                             self.palette.set_error(err);
                         }
+                        buffer.language_overridden = true;
                     }
                     None => self
                         .palette

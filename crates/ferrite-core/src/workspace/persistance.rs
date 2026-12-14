@@ -43,7 +43,7 @@ pub struct Buffer {
     pub cursors: Vec1<Cursor>,
     pub line_pos: usize,
     pub col_pos: usize,
-    pub language: String,
+    pub language: Option<String>,
     pub indent: Indentation,
     #[serde(default = "unix_epoch")]
     pub last_interact_time: SystemTime,
