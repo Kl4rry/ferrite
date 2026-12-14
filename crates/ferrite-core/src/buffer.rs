@@ -3902,7 +3902,7 @@ impl Buffer {
 
     pub fn load_buffer_data(&mut self, buffer_data: &persistance::Buffer) {
         if let Some(lang) = &buffer_data.language {
-            if let Err(err) = self.set_langauge(&lang, get_proxy()) {
+            if let Err(err) = self.set_langauge(lang, get_proxy()) {
                 tracing::error!("Error loading buffer data: {err}");
             }
             self.language_overridden = true;
