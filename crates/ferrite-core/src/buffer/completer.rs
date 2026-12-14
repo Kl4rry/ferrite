@@ -6,7 +6,7 @@ use std::{
 use ferrite_utility::words;
 use ropey::Rope;
 
-use crate::timer::Timer;
+use crate::{buffer::Instant, timer::Timer};
 
 pub struct CompletionSource {
     pub words: Arc<Mutex<Vec<String>>>,
@@ -26,7 +26,13 @@ impl CompletionSource {
             let words = self.words.clone();
             tracing::debug!("update words in buffer");
             rayon::spawn(move || {
+                let start = Instant::now();
                 let w = words::parse_words(&rope);
+                tracing::info!(
+                    "parsed {} words in {:?}",
+                    w.len(),
+                    Instant::now().duration_since(start)
+                );
                 *words.lock().unwrap() = w;
             });
         }
@@ -91,6 +97,7 @@ impl Completer {
 
     #[profiling::function]
     pub fn update_query(&mut self, words: Arc<Mutex<Vec<String>>>, query: String) {
+        let start = Instant::now();
         tracing::debug_span!("update_query");
         self.last_query.clear();
         self.last_query.push_str(&query);
@@ -118,9 +125,10 @@ impl Completer {
             pattern.match_list(&*guard, &mut matcher)
         };
         tracing::info!(
-            "fuzzy searching {} words, matched: {}",
+            "fuzzy searching {} words, matched {} in {:?}",
             guard.len(),
-            matches.len()
+            matches.len(),
+            Instant::now().duration_since(start)
         );
 
         self.matching_words.clear();
