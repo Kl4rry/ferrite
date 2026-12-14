@@ -3,8 +3,7 @@ use std::{
     time::Duration,
 };
 
-use ferrite_ctx::ArenaVec;
-use ferrite_utility::{utf32::ArenaUtf32, words};
+use ferrite_utility::words;
 use ropey::Rope;
 
 use crate::timer::Timer;
@@ -93,7 +92,6 @@ impl Completer {
     #[profiling::function]
     pub fn update_query(&mut self, words: Arc<Mutex<Vec<String>>>, query: String) {
         tracing::debug_span!("update_query");
-        let arena = ferrite_ctx::Ctx::arena();
         self.last_query.clear();
         self.last_query.push_str(&query);
 
@@ -104,29 +102,30 @@ impl Completer {
         }
 
         let guard = words.lock().unwrap();
-        let mut matches = ArenaVec::new_in(&arena);
-        {
+        let matches = {
             profiling::scope!("fuzzy search");
-            tracing::debug!("fuzzy searching {} words", guard.len());
+            let pattern = nucleo::pattern::Pattern::new(
+                &query,
+                nucleo::pattern::CaseMatching::Smart,
+                nucleo::pattern::Normalization::Smart,
+                nucleo::pattern::AtomKind::Fuzzy,
+            );
 
             let mut config = nucleo::Config::DEFAULT;
             config.prefer_prefix = true;
             let mut matcher = nucleo::Matcher::new(config);
-            let needle = ArenaUtf32::from_str_in(&query, &arena);
-            for haystack in &*guard {
-                let haystack_utf32 = ArenaUtf32::from_str_in(haystack, &arena);
-                if let Some(score) =
-                    matcher.fuzzy_match(haystack_utf32.as_utf32_str(), needle.as_utf32_str())
-                {
-                    matches.push((score, haystack));
-                }
-            }
-        }
-        matches.sort_by_key(|(score, _)| std::cmp::Reverse(*score));
-        tracing::debug!("fuzzy match done");
+
+            pattern.match_list(&*guard, &mut matcher)
+        };
+        tracing::info!(
+            "fuzzy searching {} words, matched: {}",
+            guard.len(),
+            matches.len()
+        );
+
         self.matching_words.clear();
         self.matching_words
-            .extend(matches.into_iter().map(|(_, m)| m.clone()));
+            .extend(matches.into_iter().map(|(m, _)| m.clone()));
         self.index = 0;
         if self.matching_words.is_empty() {
             self.visible = false;
