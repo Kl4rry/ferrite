@@ -226,7 +226,7 @@ where
             }
             Event::Key(event) => {
                 profiling::scope!("key");
-                tracing::info!("{:?}", event);
+                tracing::debug!("{:?}", event);
                 self.dirty = true;
                 if event.kind == KeyEventKind::Press || event.kind == KeyEventKind::Repeat {
                     let keycode = glue::convert_keycode(event.code);
