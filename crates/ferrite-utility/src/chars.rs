@@ -1,6 +1,8 @@
 // "Borrowed" from helix
 //! Utility functions to categorize a `char`.
 
+use unicode_general_category::GeneralCategory;
+
 use super::line_ending::LineEnding;
 
 #[derive(Debug, Eq, PartialEq)]
@@ -64,10 +66,8 @@ pub fn char_is_whitespace(ch: char) -> bool {
 
 #[inline]
 pub fn char_is_punctuation(ch: char) -> bool {
-    use unicode_general_category::{GeneralCategory, get_general_category};
-
     matches!(
-        get_general_category(ch),
+        unicode_general_category::get_general_category(ch),
         GeneralCategory::OtherPunctuation
             | GeneralCategory::OpenPunctuation
             | GeneralCategory::ClosePunctuation
@@ -82,7 +82,6 @@ pub fn char_is_punctuation(ch: char) -> bool {
 }
 
 pub fn is_word_char(ch: char) -> bool {
-    use unicode_general_category::GeneralCategory;
     matches!(
         unicode_general_category::get_general_category(ch),
         GeneralCategory::ConnectorPunctuation
