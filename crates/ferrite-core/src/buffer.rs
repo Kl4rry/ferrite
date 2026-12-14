@@ -459,13 +459,17 @@ impl Buffer {
             auto_detect_settings,
             LanguageAutoDetect::Content | LanguageAutoDetect::All
         ) {
+            let mut min_score = 0;
             if possible_matches.is_empty() {
                 possible_matches = get_available_languages();
+                // If we don't have any alternatives we have a min score to not
+                // get random false positives that don't really make any sense
+                min_score = 5;
             }
 
             profiling::scope!("from content");
             let syntax = self.syntax.as_mut().unwrap();
-            if let Some(language) = detect_language(&possible_matches, self.rope.clone())
+            if let Some(language) = detect_language(&possible_matches, self.rope.clone(), min_score)
                 && let Err(err) = syntax.set_language(language)
             {
                 tracing::error!("Error setting language: {err}");

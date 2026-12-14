@@ -30,6 +30,8 @@ pub static CPP: LazyLock<Vec<(regex::Regex, i32)>> = LazyLock::new(|| {
         (r#"(public|protected|private):"#, 2),
         // nullptr
         (r#"nullptr"#, 2),
+        // virtual, namespace, template keywords
+        (r#"(virtual|virtual|template)"#, 2),
         // new Keyword
         (r#"new \w+(\(.*\))?"#, 1),
         // #define macro
