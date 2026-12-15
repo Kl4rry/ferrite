@@ -125,8 +125,9 @@ impl Completer {
             pattern.match_list(&*guard, &mut matcher)
         };
         tracing::info!(
-            "fuzzy searching {} words, matched {} in {:?}",
+            "fuzzy searching {} words, with query {}, matched {} in {:?}",
             guard.len(),
+            query,
             matches.len(),
             Instant::now().duration_since(start)
         );
