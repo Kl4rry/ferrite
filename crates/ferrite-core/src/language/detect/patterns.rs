@@ -101,11 +101,43 @@ pub static DIFF: LazyLock<Vec<(regex::Regex, i32)>> = LazyLock::new(|| {
     ])
 });
 
+pub static PYTHON: LazyLock<Vec<(regex::Regex, i32)>> = LazyLock::new(|| {
+    compile_regex(&[
+        (r#"^#!(/usr)*/bin/python\d*"#, 15),
+        (r#"^#!/usr/bin/env python\d*"#, 15),
+    ])
+});
+
+pub static BASH: LazyLock<Vec<(regex::Regex, i32)>> = LazyLock::new(|| {
+    compile_regex(&[
+        (r#"^#!(/usr)*/bin/bash"#, 15),
+        (r#"^#!/usr/bin/env bash"#, 15),
+    ])
+});
+
+pub static FISH: LazyLock<Vec<(regex::Regex, i32)>> = LazyLock::new(|| {
+    compile_regex(&[
+        (r#"^#!(/usr)*/bin/fish"#, 15),
+        (r#"^#!/usr/bin/env fish"#, 15),
+    ])
+});
+
+pub static HTML: LazyLock<Vec<(regex::Regex, i32)>> =
+    LazyLock::new(|| compile_regex(&[(r#"^<!DOCTYPE html>"#, 15)]));
+
+pub static XML: LazyLock<Vec<(regex::Regex, i32)>> =
+    LazyLock::new(|| compile_regex(&[(r#"^<?xml"#, 15)]));
+
 pub fn get_language_patterns(languge: &str) -> Option<&[(regex::Regex, i32)]> {
     match languge {
         "cpp" => Some(&*CPP),
         "c" => Some(&*C),
         "diff" => Some(&*DIFF),
+        "python" => Some(&*PYTHON),
+        "bash" => Some(&*BASH),
+        "fish" => Some(&*FISH),
+        "html" => Some(&*HTML),
+        "xml" => Some(&*XML),
         _ => None,
     }
 }
