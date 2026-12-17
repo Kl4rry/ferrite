@@ -1967,21 +1967,13 @@ impl Engine {
     pub fn force_close_current_buffer(&mut self) {
         self.hide_pickers();
         if let Some((buffer_id, _)) = self.get_current_buffer_id() {
-            let buffer = self.workspace.buffers.remove(buffer_id).unwrap();
-
             let (new_buffer_id, new_view_id) = self.get_next_buffer();
             self.workspace
                 .panes
                 .replace_current(PaneKind::Buffer(new_buffer_id, new_view_id));
 
-            for (view_id, _) in buffer.views {
-                self.workspace.panes.replace(
-                    PaneKind::Buffer(buffer_id, view_id),
-                    PaneKind::Buffer(
-                        new_buffer_id,
-                        self.workspace.buffers[new_buffer_id].create_view(),
-                    ),
-                );
+            if !self.workspace.panes.contains_buffer(buffer_id) {
+                self.workspace.buffers.remove(buffer_id);
             }
         } else {
             let (buffer_id, view_id) = self.get_next_buffer();
