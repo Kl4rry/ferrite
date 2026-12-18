@@ -96,8 +96,6 @@ pub static DIFF: LazyLock<Vec<(regex::Regex, i32)>> = LazyLock::new(|| {
         (r#"^diff --git"#, 15),
         (r#"^---"#, 3),
         (r#"^\+\+\+"#, 3),
-        (r#"^+"#, 1),
-        (r#"^-"#, 1),
     ])
 });
 
