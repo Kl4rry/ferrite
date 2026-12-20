@@ -1967,6 +1967,13 @@ impl Engine {
     pub fn force_close_current_buffer(&mut self) {
         self.hide_pickers();
         if let Some((buffer_id, _)) = self.get_current_buffer_id() {
+            // If there is only one buffer we create a new one
+            // so that the only one that exists can be closed
+            if self.workspace.buffers.len() == 1 {
+                let mut buffer = Buffer::new();
+                let view_id = buffer.create_view();
+                self.insert_buffer(buffer, view_id, false);
+            }
             let (new_buffer_id, new_view_id) = self.get_next_buffer();
             self.workspace
                 .panes
